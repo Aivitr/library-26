@@ -1,5 +1,0 @@
-{
-  "Replace": {
-    "model/apifox_book.go": "testdata/apifox/fixture/book.go"
-  }
-}
