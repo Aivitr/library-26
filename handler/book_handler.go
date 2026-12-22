@@ -222,9 +222,9 @@ func (r *Bookhandler) UpdateBookStatus(c *gin.Context) {
 	response.Success(c, "Change successfully", gin.H{"id": id, "status": *req.Status})
 }
 
-func (r *Bookhandler) QueryBooks(king bool) gin.HandlerFunc {
+func (r *Bookhandler) QueryBooks(isAdmin bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if !king && c.Request.URL.RawQuery == "" {
+		if !isAdmin && c.Request.URL.RawQuery == "" {
 			r.FindAllBooks(c)
 			return
 		}
@@ -239,7 +239,7 @@ func (r *Bookhandler) QueryBooks(king bool) gin.HandlerFunc {
 			return
 		}
 
-		books, total, err := r.repo.QueryBooks(req, king)
+		books, total, err := r.repo.QueryBooks(req, isAdmin)
 		if err != nil {
 			response.Fail(c, http.StatusInternalServerError, "Query fail")
 			return

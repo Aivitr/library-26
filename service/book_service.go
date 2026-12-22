@@ -196,8 +196,8 @@ func (c *Bookservice) UpdateBookStatus(id uint, status int) error {
 	return nil
 }
 
-func (c *Bookservice) QueryBooks(q model.BookQuery, king bool) ([]model.Book, int64, error) {
-	if !king {
+func (c *Bookservice) QueryBooks(q model.BookQuery, isAdmin bool) ([]model.Book, int64, error) {
+	if !isAdmin {
 		online := model.BookOnline
 		q.Status = &online
 	}

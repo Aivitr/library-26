@@ -3,6 +3,7 @@ package repository
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"library/model"
 
@@ -68,7 +69,7 @@ func (r *Bookrepository) Findbyauthor(author string) ([]model.Book, error) {
 
 func (r *Bookrepository) Searchbytitle(title string) ([]model.Book, error) {
 	var books []model.Book
-	if err := r.onlineBooks().Where("title LIKE ?", "%"+title+"%").Find(&books).Error; err != nil {
+	if err := r.onlineBooks().Where("title LIKE ? ESCAPE '!'", bookPattern(title)).Find(&books).Error; err != nil {
 		return nil, fmt.Errorf("搜索图书失败: %w", err)
 	}
 	return books, nil
@@ -109,8 +110,12 @@ func (r *Bookrepository) UpdateBookStatus(id uint, status int) (bool, error) {
 	return book != nil, err
 }
 
+// 把用户输入的 !、% 和 _ 当成普通字符，只有首尾添加的 % 才用于模糊匹配。
+// 所有调用处都要使用相同的 ESCAPE '!'，避免标题、作者和关键词的结果不一致。
+var bookLikeEscaper = strings.NewReplacer("!", "!!", "%", "!%", "_", "!_")
+
 func bookPattern(value string) string {
-	return "%" + value + "%"
+	return "%" + bookLikeEscaper.Replace(value) + "%"
 }
 
 func (r *Bookrepository) QueryBooks(q model.BookQuery) ([]model.Book, int64, error) {
@@ -128,7 +133,7 @@ func (r *Bookrepository) QueryBooks(q model.BookQuery) ([]model.Book, int64, err
 	if q.Keyword != "" {
 		pattern := bookPattern(q.Keyword)
 		query = query.Where(
-			"(title LIKE ?  OR author LIKE ?  OR isbn LIKE ? )",
+			"(title LIKE ? ESCAPE '!' OR author LIKE ? ESCAPE '!' OR isbn LIKE ? ESCAPE '!')",
 			pattern, pattern, pattern,
 		)
 	}

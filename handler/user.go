@@ -31,25 +31,45 @@ func userError(c *gin.Context, err error) {
 	c.AbortWithStatusJSON(status, gin.H{"message": err.Error()})
 }
 
-func bindUserJSON(c *gin.Context, req any) bool {
-	if err := c.ShouldBindJSON(req); err != nil {
-		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"message": "JSON解析错误"})
-		return false
-	}
-	return true
-}
-
 func Register(c *gin.Context) {
 	var req service.RegisterRecord
-	if !bindUserJSON(c, &req) {
+
+	err := c.ShouldBindJSON(&req)
+	if err != nil {
+		c.JSON(400, gin.H{
+			"message": "JSON解析错误",
+		})
 		return
 	}
+
 	name, err := service.Register(req)
 	if err != nil {
-		userError(c, err)
+		if errors.Is(err, service.ErrEmptyName) || errors.Is(err, service.ErrNameTooLong) ||
+			errors.Is(err, service.ErrInvalidPassword) {
+			c.JSON(400, gin.H{
+				"message": err.Error(),
+			})
+			return
+		}
+
+		if errors.Is(err, service.ErrUsernameTaken) {
+			c.JSON(409, gin.H{
+				"message": err.Error(),
+			})
+			return
+		}
+
+		_ = c.Error(err)
+		c.JSON(500, gin.H{
+			"message": "服务器内部错误",
+		})
 		return
 	}
-	c.JSON(http.StatusCreated, gin.H{"message": "注册成功", "username": name})
+
+	c.JSON(201, gin.H{
+		"message":  "注册成功",
+		"username": name,
+	})
 }
 
 func setSessionCookie(c *gin.Context, sid string) {
@@ -63,16 +83,42 @@ func setSessionCookie(c *gin.Context, sid string) {
 
 func Login(c *gin.Context) {
 	var req service.RegisterRecord
-	if !bindUserJSON(c, &req) {
+
+	err := c.ShouldBindJSON(&req)
+	if err != nil {
+		c.JSON(400, gin.H{
+			"message": "JSON解析错误",
+		})
 		return
 	}
+
 	sid, err := service.Login(req)
 	if err != nil {
-		userError(c, err)
+		if errors.Is(err, service.ErrLoginFailed) || errors.Is(err, service.ErrSessionInvalid) {
+			c.JSON(401, gin.H{
+				"message": err.Error(),
+			})
+			return
+		}
+
+		if errors.Is(err, service.ErrUserDisabled) || errors.Is(err, service.ErrInvalidUserStatus) {
+			c.JSON(403, gin.H{
+				"message": err.Error(),
+			})
+			return
+		}
+
+		_ = c.Error(err)
+		c.JSON(500, gin.H{
+			"message": "服务器内部错误",
+		})
 		return
 	}
+
 	setSessionCookie(c, sid)
-	c.JSON(http.StatusOK, gin.H{"message": "登录成功"})
+	c.JSON(200, gin.H{
+		"message": "登录成功",
+	})
 }
 
 func Logout(c *gin.Context) {
@@ -80,30 +126,89 @@ func Logout(c *gin.Context) {
 		service.Logout(sid)
 	}
 	setSessionCookie(c, "")
-	c.JSON(http.StatusOK, gin.H{"message": "退出登录成功"})
+	c.JSON(200, gin.H{
+		"message": "退出登录成功",
+	})
 }
 
 func UpdateProfile(c *gin.Context) {
+	userID := c.GetUint("user_id")
+	if userID == 0 {
+		c.JSON(401, gin.H{
+			"message": "请先登录",
+		})
+		return
+	}
+
 	var req service.UpdateNickname
-	if !bindUserJSON(c, &req) {
+
+	err := c.ShouldBindJSON(&req)
+	if err != nil {
+		c.JSON(400, gin.H{
+			"message": "JSON解析错误",
+		})
 		return
 	}
-	if err := service.UpdateNick(c.GetUint("user_id"), req); err != nil {
-		userError(c, err)
+
+	err = service.UpdateNick(userID, req)
+	if err != nil {
+		if errors.Is(err, service.ErrEmptyName) || errors.Is(err, service.ErrNameTooLong) {
+			c.JSON(400, gin.H{
+				"message": err.Error(),
+			})
+			return
+		}
+
+		_ = c.Error(err)
+		c.JSON(500, gin.H{
+			"message": "服务器内部错误",
+		})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "更新昵称成功", "nickname": strings.TrimSpace(req.NickName)})
+
+	c.JSON(200, gin.H{
+		"message":  "更新昵称成功",
+		"nickname": strings.TrimSpace(req.NickName),
+	})
 }
 
 func UpdatePassword(c *gin.Context) {
+	userID := c.GetUint("user_id")
+	if userID == 0 {
+		c.JSON(401, gin.H{
+			"message": "请先登录",
+		})
+		return
+	}
+
 	var req service.UpdatePassword
-	if !bindUserJSON(c, &req) {
+
+	err := c.ShouldBindJSON(&req)
+	if err != nil {
+		c.JSON(400, gin.H{
+			"message": "JSON解析错误",
+		})
 		return
 	}
-	if err := service.UpdatePass(c.GetUint("user_id"), req); err != nil {
-		userError(c, err)
+
+	err = service.UpdatePass(userID, req)
+	if err != nil {
+		if errors.Is(err, service.ErrInvalidPassword) || errors.Is(err, service.ErrOldPassword) {
+			c.JSON(400, gin.H{
+				"message": err.Error(),
+			})
+			return
+		}
+
+		_ = c.Error(err)
+		c.JSON(500, gin.H{
+			"message": "服务器内部错误",
+		})
 		return
 	}
+
 	setSessionCookie(c, "")
-	c.JSON(http.StatusOK, gin.H{"message": "密码修改成功，请重新登录"})
+	c.JSON(200, gin.H{
+		"message": "密码修改成功，请重新登录",
+	})
 }

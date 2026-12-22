@@ -37,7 +37,6 @@ func newSession(userID uint) (string, error) {
 	sid := hex.EncodeToString(b[:])
 	sessionsMu.Lock()
 	defer sessionsMu.Unlock()
-	// 即使客户端不再发送请求，也能释放过期会话。
 	sessions[sid] = session{
 		userID:    userID,
 		expiresAt: time.Now().Add(SessionTTL),
@@ -57,7 +56,6 @@ func sessionUserID(sid string) (uint, bool) {
 	return s.userID, true
 }
 
-// 每次鉴权读取当前状态和角色，禁用用户或回收权限后立即生效。
 func Authenticate(sid string) (model.User, error) {
 	id, ok := sessionUserID(sid)
 	if !ok {

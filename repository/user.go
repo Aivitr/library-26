@@ -36,7 +36,6 @@ func UpdateNickname(id uint, nickname string) error {
 	return db.Model(&model.User{}).Where("id = ?", id).Update("nick_name", nickname).Error
 }
 
-// 同时校验旧哈希，防止并发改密覆盖已生效的新密码。
 func UpdatePassword(id uint, oldHash, newHash string) error {
 	result := db.Model(&model.User{}).
 		Where("id = ? AND password_hash = ?", id, oldHash).

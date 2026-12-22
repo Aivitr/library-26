@@ -31,7 +31,6 @@ func Register(req RegisterRecord) (string, error) {
 	return createUser(req, model.RoleUser)
 }
 
-// CreateAdmin 只供内部初始化使用，不向注册接口开放角色参数。
 func CreateAdmin(req RegisterRecord) (string, error) {
 	return createUser(req, model.RoleAdmin)
 }
@@ -70,7 +69,7 @@ func createUser(req RegisterRecord, role string) (string, error) {
 
 func checkStatus(user model.User) error {
 	switch user.Status {
-	case "", model.StatusActive: // 兼容旧用户的空状态
+	case "", model.StatusActive: 
 		return nil
 	case model.StatusDisabled:
 		return ErrUserDisabled
@@ -108,8 +107,6 @@ func Login(req RegisterRecord) (string, error) {
 	if err != nil {
 		return "", err
 	}
-
-	// 先创建会话再复查密码，避免错过并发改密时的 logoutAll。
 	current, err := Authenticate(sid)
 	if err != nil {
 		Logout(sid)
